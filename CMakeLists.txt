@@ -12,7 +12,6 @@ set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS ON)
 
-
 # Define the build type
 if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE "Debug")
@@ -72,4 +71,28 @@ target_link_libraries(${CMAKE_PROJECT_NAME}
     stm32cubemx
     lvgl
     # Add user defined libraries
+)
+
+# =========================================================================
+# Custom Build Steps & Targets
+# =========================================================================
+
+# Generate .hex and .bin files automatically after building the .elf
+add_custom_command(TARGET ${CMAKE_PROJECT_NAME} POST_BUILD
+    COMMAND arm-none-eabi-objcopy -O ihex ${CMAKE_PROJECT_NAME}.elf ${CMAKE_PROJECT_NAME}.hex
+    COMMAND arm-none-eabi-objcopy -O binary ${CMAKE_PROJECT_NAME}.elf ${CMAKE_PROJECT_NAME}.bin
+    COMMENT "Generating .hex and .bin files for ${CMAKE_PROJECT_NAME}"
+)
+
+# Flash Target using OpenOCD
+add_custom_target(Flash
+    # The command to run OpenOCD, flash the .elf, verify, reset, and exit
+    COMMAND openocd -f interface/stlink.cfg -f target/stm32f4x.cfg -c "program ${CMAKE_BINARY_DIR}/${CMAKE_PROJECT_NAME}.elf verify reset exit"
+    
+    # Ensure the project is built BEFORE trying to flash
+    DEPENDS ${CMAKE_PROJECT_NAME}
+    
+    # Message shown in the terminal
+    COMMENT "Flashing ${CMAKE_PROJECT_NAME} to STM32F407ZGT6..."
+    USES_TERMINAL
 )
