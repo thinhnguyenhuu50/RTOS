@@ -54,11 +54,13 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     ${CMAKE_SOURCE_DIR}/Core/Src/lcd.c
     ${CMAKE_SOURCE_DIR}/Core/Src/touch.c
     ${CMAKE_SOURCE_DIR}/Core/Src/at24c.c
+    ${CMAKE_SOURCE_DIR}/GUI/gui.c
 )
 
 # Add include paths
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
     # Add user defined include paths
+    ${CMAKE_SOURCE_DIR}/GUI
 )
 
 # Add project symbols (macros)
