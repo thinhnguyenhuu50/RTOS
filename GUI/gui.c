@@ -1,17 +1,21 @@
 #include "gui.h"
 
+extern osMessageQueueId_t PotentiometerHandle;
+
 void Start_GUI_Task(void *argument)
 {
   /* USER CODE BEGIN Start_GUI_Task */
+  uint16_t potentiometer_value;
+
   lv_init();
   lv_tick_set_cb(HAL_GetTick);
   lcd_init(); 
   touch_init();
   // Setup Display
-    lv_display_t * disp = lv_display_create(LCD_W, LCD_H);
-    static uint8_t draw_buf[LCD_W * (LCD_H / 10) * 2];
-    lv_display_set_buffers(disp, draw_buf, NULL, sizeof(draw_buf), LV_DISPLAY_RENDER_MODE_PARTIAL);
-    lv_display_set_flush_cb(disp, my_disp_flush);
+  lv_display_t * disp = lv_display_create(LCD_W, LCD_H);
+  static uint8_t draw_buf[LCD_W * (LCD_H / 10) * 2];
+  lv_display_set_buffers(disp, draw_buf, NULL, sizeof(draw_buf), LV_DISPLAY_RENDER_MODE_PARTIAL);
+  lv_display_set_flush_cb(disp, my_disp_flush);
 
   // Register Touchpad with LVGL
   lv_indev_t * indev = lv_indev_create();
@@ -36,11 +40,27 @@ void Start_GUI_Task(void *argument)
   lv_obj_t * label = lv_label_create(btn);
   lv_label_set_text(label, "Touch Me!");
   lv_obj_center(label); // Center the text inside the button
+
+  // Create a high-contrast panel for potentiometer value/status.
+  lv_obj_t * pot_panel = lv_obj_create(screen);
+  lv_obj_set_size(pot_panel, 220, 45);
+  lv_obj_align(pot_panel, LV_ALIGN_TOP_MID, 0, 25);
+  lv_obj_set_style_bg_color(pot_panel, lv_color_hex(0x111111), LV_PART_MAIN);
+  // lv_obj_set_style_border_color(pot_panel, lv_color_hex(0x888888), LV_PART_MAIN);
+
+  lv_obj_t * pot_label = lv_label_create(pot_panel);
+  lv_label_set_text(pot_label, "Pot: waiting queue...");
+  lv_obj_set_style_text_color(pot_label, lv_color_hex(0xFFFFFF), LV_PART_MAIN);
+  lv_obj_center(pot_label);
   // ---------------------------------------------------------
 
   /* Infinite loop */
   for(;;)
   {
+    if (osMessageQueueGet(PotentiometerHandle, &potentiometer_value, NULL, 0U) == osOK) {
+        lv_label_set_text_fmt(pot_label, "Pot: %u", potentiometer_value);
+    }
+
     lv_timer_handler(); // Let LVGL process UI updates
     osDelay(5);         // Yield 5ms to other tasks
   }

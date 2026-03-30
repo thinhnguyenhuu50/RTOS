@@ -28,6 +28,7 @@
 #include "lvgl.h"
 #include "lcd.h"
 #include "touch.h"
+#include "sensor.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -63,6 +64,18 @@ const osThreadAttr_t GUI_LCD_attributes = {
   .stack_size = 1024 * 4,
   .priority = (osPriority_t) osPriorityNormal,
 };
+/* Definitions for Read_Sensor */
+osThreadId_t Read_SensorHandle;
+const osThreadAttr_t Read_Sensor_attributes = {
+  .name = "Read_Sensor",
+  .stack_size = 128 * 4,
+  .priority = (osPriority_t) osPriorityAboveNormal,
+};
+/* Definitions for Potentiometer */
+osMessageQueueId_t PotentiometerHandle;
+const osMessageQueueAttr_t Potentiometer_attributes = {
+  .name = "Potentiometer"
+};
 
 /* Private function prototypes -----------------------------------------------*/
 /* USER CODE BEGIN FunctionPrototypes */
@@ -73,6 +86,7 @@ osStatus_t osThreadDetach(osThreadId_t thread_id);
 
 void Start_Blinking_Led(void *argument);
 extern void Start_GUI_Task(void *argument);
+void Start_Read_Sensor(void *argument);
 
 void MX_FREERTOS_Init(void); /* (MISRA C 2004 rule 8.1) */
 
@@ -98,6 +112,10 @@ void MX_FREERTOS_Init(void) {
   /* start timers, add new ones, ... */
   /* USER CODE END RTOS_TIMERS */
 
+  /* Create the queue(s) */
+  /* creation of Potentiometer */
+  PotentiometerHandle = osMessageQueueNew (1, sizeof(uint16_t), &Potentiometer_attributes);
+
   /* USER CODE BEGIN RTOS_QUEUES */
   /* add queues, ... */
   /* USER CODE END RTOS_QUEUES */
@@ -108,6 +126,9 @@ void MX_FREERTOS_Init(void) {
 
   /* creation of GUI_LCD */
   GUI_LCDHandle = osThreadNew(Start_GUI_Task, NULL, &GUI_LCD_attributes);
+
+  /* creation of Read_Sensor */
+  Read_SensorHandle = osThreadNew(Start_Read_Sensor, NULL, &Read_Sensor_attributes);
 
   /* USER CODE BEGIN RTOS_THREADS */
   /* add threads, ... */
@@ -136,6 +157,32 @@ void Start_Blinking_Led(void *argument)
     osDelay(1000);
   }
   /* USER CODE END Start_Blinking_Led */
+}
+
+/* USER CODE BEGIN Header_Start_Read_Sensor */
+/**
+* @brief Function implementing the Read_Sensor thread.
+* @param argument: Not used
+* @retval None
+*/
+/* USER CODE END Header_Start_Read_Sensor */
+void Start_Read_Sensor(void *argument)
+{
+  /* USER CODE BEGIN Start_Read_Sensor */
+  uint16_t potentiometer_value;
+
+  sensor_init();
+  /* Infinite loop */
+  for(;;)
+  {
+    sensor_read();
+
+    potentiometer_value = sensor_get_potentiometer();
+    (void)osMessageQueuePut(PotentiometerHandle, &potentiometer_value, 0U, 0U);
+
+    osDelay(500);
+  }
+  /* USER CODE END Start_Read_Sensor */
 }
 
 /* Private application code --------------------------------------------------*/

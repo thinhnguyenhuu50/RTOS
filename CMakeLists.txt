@@ -55,6 +55,7 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     ${CMAKE_SOURCE_DIR}/Core/Src/touch.c
     ${CMAKE_SOURCE_DIR}/Core/Src/at24c.c
     ${CMAKE_SOURCE_DIR}/GUI/gui.c
+    ${CMAKE_SOURCE_DIR}/Core/Src/sensor.c
 )
 
 # Add include paths
