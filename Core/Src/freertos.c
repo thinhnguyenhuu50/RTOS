@@ -27,6 +27,7 @@
 /* USER CODE BEGIN Includes */
 #include "lvgl.h"
 #include "lcd.h"
+#include "touch.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -68,6 +69,9 @@ const osThreadAttr_t GUI_LCD_attributes = {
 /* USER CODE BEGIN FunctionPrototypes */
 osStatus_t osThreadDetach(osThreadId_t thread_id);
 void my_disp_flush(lv_display_t * disp, const lv_area_t * area, uint8_t * px_map);
+void my_touchpad_read(lv_indev_t * indev, lv_indev_data_t * data);
+static void btn_event_cb(lv_event_t * e);
+
 /* USER CODE END FunctionPrototypes */
 
 void Start_Blinking_Led(void *argument);
@@ -147,32 +151,50 @@ void Start_Blinking_Led(void *argument)
 void Start_GUI_Task(void *argument)
 {
   /* USER CODE BEGIN Start_GUI_Task */
-  // 1. Initialize LVGL core & timekeeping
   lv_init();
   lv_tick_set_cb(HAL_GetTick);
-
-  // 2. Initialize your physical LCD hardware
   lcd_init(); 
+  touch_init();
+  // Setup Display
+    lv_display_t * disp = lv_display_create(LCD_W, LCD_H);
+    lv_display_set_buffers(disp, draw_buf, NULL, sizeof(draw_buf), LV_DISPLAY_RENDER_MODE_PARTIAL);
+    lv_display_set_flush_cb(disp, my_disp_flush);
 
-  // 3. Create the LVGL display object
-  lv_display_t * disp = lv_display_create(LCD_W, LCD_H);
-
-  // 4. Assign the buffer to the display
-  lv_display_set_buffers(disp, draw_buf, NULL, sizeof(draw_buf), LV_DISPLAY_RENDER_MODE_PARTIAL);
-
-  // 5. Assign your flush callback
-  lv_display_set_flush_cb(disp, my_disp_flush);
+  // Register Touchpad with LVGL
+  lv_indev_t * indev = lv_indev_create();
+  lv_indev_set_type(indev, LV_INDEV_TYPE_POINTER);   // It acts like a mouse pointer
+  lv_indev_set_read_cb(indev, my_touchpad_read);     // Attach our callback
 
   // ---------------------------------------------------------
   // Optional: Draw a test screen to verify it works!
   // ---------------------------------------------------------
-  lv_obj_t * screen = lv_screen_active();
-  lv_obj_set_style_bg_color(screen, lv_color_hex(0x003366), LV_PART_MAIN); // Dark blue background
+  // lv_obj_t * screen = lv_screen_active();
+  // lv_obj_set_style_bg_color(screen, lv_color_hex(0x003366), LV_PART_MAIN); // Dark blue background
 
-  lv_obj_t * label = lv_label_create(screen);
-  lv_label_set_text(label, "LVGL on FSMC!");
-  lv_obj_set_style_text_color(label, lv_color_hex(0xFFFFFF), LV_PART_MAIN);
-  lv_obj_center(label);
+  // lv_obj_t * label = lv_label_create(screen);
+  // lv_label_set_text(label, "LVGL on FSMC!");
+  // lv_obj_set_style_text_color(label, lv_color_hex(0xFFFFFF), LV_PART_MAIN);
+  // lv_obj_center(label);
+
+  // ---------------------------------------------------------
+  // THE TEST UI: Create a clickable button
+  // ---------------------------------------------------------
+  lv_obj_t * screen = lv_screen_active();
+  lv_obj_set_style_bg_color(screen, lv_color_hex(0x222222), LV_PART_MAIN); // Dark gray bg
+
+  // Create the button on the active screen
+  lv_obj_t * btn = lv_button_create(screen);
+  lv_obj_set_size(btn, 160, 60);
+  lv_obj_center(btn); // Put it right in the middle
+
+  // Attach our callback function to the button
+  lv_obj_add_event_cb(btn, btn_event_cb, LV_EVENT_ALL, NULL);
+
+  // Create a label inside the button
+  lv_obj_t * label = lv_label_create(btn);
+  lv_label_set_text(label, "Touch Me!");
+  lv_obj_center(label); // Center the text inside the button
+  // ---------------------------------------------------------
 
   /* Infinite loop */
   for(;;)
@@ -213,6 +235,42 @@ void my_disp_flush(lv_display_t * disp, const lv_area_t * area, uint8_t * px_map
 
     // 4. IMPORTANT: Tell LVGL the transfer is complete
     lv_display_flush_ready(disp);
+}
+
+// LVGL Touchpad Read Callback
+void my_touchpad_read(lv_indev_t * indev, lv_indev_data_t * data) {
+    // 1. Check if the screen is currently being pressed
+    if(touch_IsTouched()) {
+        touch_Scan(); // Read the latest coordinates via SPI
+
+        // 2. Tell LVGL the screen is pressed and pass the coordinates
+        data->state = LV_INDEV_STATE_PRESSED;
+        data->point.x = touch_GetX();
+        data->point.y = touch_GetY();
+    } else {
+        // 3. Tell LVGL the screen is released
+        data->state = LV_INDEV_STATE_RELEASED;
+    }
+}
+
+// The callback function for our button
+static void btn_event_cb(lv_event_t * e) {
+    // Get which event was triggered
+    lv_event_code_t code = lv_event_get_code(e);
+    
+    // Get the object (the button) that triggered the event
+    lv_obj_t * btn = lv_event_get_target(e);
+
+    if(code == LV_EVENT_CLICKED) {
+        // Get the first child of the button (which is our label)
+        lv_obj_t * label = lv_obj_get_child(btn, 0);
+        
+        // Change the text to prove it worked!
+        lv_label_set_text(label, "It Works!" LV_SYMBOL_OK);
+        
+        // Optional: Change the button's background color to green
+        lv_obj_set_style_bg_color(btn, lv_color_hex(0x00FF00), LV_PART_MAIN);
+    }
 }
 /* USER CODE END Application */
 
